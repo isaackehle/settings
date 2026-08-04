@@ -667,20 +667,20 @@ LM Studio role map that resulted, verified against `discovery`'s actual LM
 Studio state on 2026-07-16 (see `docs/SOURCES.md` for the verification method
 — every entry below was confirmed live, none were guessed from a model name).
 
-| Role                 | LM Studio model id                        | Notes                                                          |
-| -------------------- | ------------------------------------------ | ---------------------------------------------------------------- |
-| `coder`               | `qwen_qwen3-30b-a3b`                      | `qwen/qwen3-coder-next` (80B) is the target once downloaded — not loaded as of 2026-07-16 |
-| `coder_alt`           | `mistralai/codestral-22b-v0.1`            | Pending: `hermes-qwen3.5-35b-a3b-Q6_K.gguf` once downloaded (see below) |
-| `apply`               | `mistralai/codestral-22b-v0.1`            | Matches Ollama's `codestral:22b` apply role                    |
-| `architect` / `heavy` | `qwen/qwen3.6-35b-a3b`                    | —                                                                |
-| `autocomplete`        | `qwen2.5-3b-instruct`                     | —                                                                |
-| `autocomplete_heavy`  | `qwen/qwen3.5-9b`                         | —                                                                |
-| `embedding`           | `text-embedding-nomic-embed-text-v1.5`    | —                                                                |
-| `fast` / `fast_alt`   | `google/gemma-4-e4b` / `qwen2.5-3b-instruct` | —                                                             |
-| `general`             | `google/gemma-4-26b-a4b-qat`              | —                                                                |
-| `reasoning`           | `deepseek-r1-distill-qwen-32b`            | Plain distill — no tool-calling, see Model Identity Notes above |
-| `reasoning_tools`     | `gpt-oss-20b-hermes_agent-tool-finetune_gguf` | Verified `tool_use` capable — do not revert to the plain distill |
-| `summary`             | `google/gemma-4-e4b`                      | —                                                                |
+| Role                  | LM Studio model id                            | Notes                                                                                     |
+| --------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `coder`               | `qwen_qwen3-30b-a3b`                          | `qwen/qwen3-coder-next` (80B) is the target once downloaded — not loaded as of 2026-07-16 |
+| `coder_alt`           | `mistralai/codestral-22b-v0.1`                | Pending: `hermes-qwen3.5-35b-a3b-Q6_K.gguf` once downloaded (see below)                   |
+| `apply`               | `mistralai/codestral-22b-v0.1`                | Matches Ollama's `codestral:22b` apply role                                               |
+| `architect` / `heavy` | `qwen/qwen3.6-35b-a3b`                        | —                                                                                         |
+| `autocomplete`        | `qwen2.5-3b-instruct`                         | —                                                                                         |
+| `autocomplete_heavy`  | `qwen/qwen3.5-9b`                             | —                                                                                         |
+| `embedding`           | `text-embedding-nomic-embed-text-v1.5`        | —                                                                                         |
+| `fast` / `fast_alt`   | `google/gemma-4-e4b` / `qwen2.5-3b-instruct`  | —                                                                                         |
+| `general`             | `google/gemma-4-26b-a4b-qat`                  | —                                                                                         |
+| `reasoning`           | `deepseek-r1-distill-qwen-32b`                | Plain distill — no tool-calling, see Model Identity Notes above                           |
+| `reasoning_tools`     | `gpt-oss-20b-hermes_agent-tool-finetune_gguf` | Verified `tool_use` capable — do not revert to the plain distill                          |
+| `summary`             | `google/gemma-4-e4b`                          | —                                                                                         |
 
 **Pending, not yet verified:** `hermes-qwen3.5-35b-a3b-Q6_K.gguf` —
 `profiles/discovery/hermes/config.yaml` switched to this model as an

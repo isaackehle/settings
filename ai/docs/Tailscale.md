@@ -32,13 +32,24 @@ tailscale up --accept-routes
 
 ## Current Network
 
-| Node           | IP              | OS      | Status            |
-| -------------- | --------------- | ------- | ----------------- |
-| `discovery`    | 100.91.217.6    | macOS   | ✅ Connected      |
-| `voyager`      | 100.67.2.89     | Linux   | ✅ Connected      |
-| `ds9`          | —               | macOS   | ❌ Needs setup    |
-| `enterprise`   | —               | macOS   | ❌ Needs setup    |
-| `synology`     | —               | DSM     | ❌ Needs setup    |
+| Node         | IP             | OS    | Status        |
+| ------------ | -------------- | ----- | ------------- |
+| `discovery`  | 100.91.217.6   | macOS | ✅ Connected   |
+| `voyager`    | 100.67.2.89    | Linux | ✅ Connected   |
+| `ds9`        | 100.76.41.113  | macOS | ✅ Connected   |
+| `enterprise` | 100.78.243.108 | macOS | ✅ Connected   |
+
+Corrected 2026-07-31 — this table was stale. `ds9`/`enterprise` were shown
+as "Needs setup" despite being live and already in use (e.g.
+`profiles/enterprise/litellm/config.yaml` routes via
+`enterprise.tail303fda.ts.net`; IPs above are from
+`homelab/profiles/{ds9,enterprise}/README.md`'s fleet reference tables).
+The `synology` row is removed, not just corrected — `voyager` above **is**
+the Synology NAS (Synology DS920+, confirmed 2026-07-31), running
+Tailscale via Docker (the "Alternative — via Docker" method below) rather
+than the native DSM package, which is why it shows as Linux, not DSM. There
+is no separate `synology` node — that row was a leftover from an earlier,
+abandoned attempt at the native package.
 
 ## Adding a New Machine to Tailscale
 
@@ -60,6 +71,7 @@ tailscale ip -4
 ```
 
 The CLI binary path for macOS is:
+
 ```shell
 alias tailscale="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 ```
@@ -72,6 +84,7 @@ alias tailscale="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 4. After authentication, the Synology node appears in your tailnet
 
 **Alternative — via Docker:**
+
 ```shell
 # SSH into Synology, then:
 docker run -d \
