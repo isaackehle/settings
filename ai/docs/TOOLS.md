@@ -6,26 +6,31 @@ tags: [ai, index, reference]
 
 Comprehensive reference for all AI tools in this setup. Install scripts live in category subdirectories under `ai/` (e.g., `runtimes/`, `agents/`, `editors/`) and are orchestrated by `setup_ai.sh` one level up. Machine-specific configs live in `ai/profiles/<machine>/<tool>/` in this repo, or in `~/code/isaackehle/homelab/profiles/<machine>/<tool>/` for tools managed by the newer homelab repo (see note below).
 
-> **Rewritten 2026-07-29** to replace a stale pre-LiteLLM version of this doc that
-> described an "Ollama Direct, no proxy" architecture. That's no longer accurate —
-> see [Current Architecture](#current-architecture) below. This rewrite was
-> triggered by an hour of live debugging where OpenCode and Crush were both
-> silently pointed at a dead LM Studio backend; see
-> [Known Gotchas & Debugging](#known-gotchas--debugging) for what that looked
-> like and how to avoid it next time.
+> **This is an install/config-path reference only.** It tells you how to set
+> up and where to find the config for each tool — not whether a tool is the
+> right choice, or why a given decision was made. For current architecture,
+> what's actually deployed, and the reasoning/decision history behind it, go
+> to `~/code/isaackehle/homelab/ARCHITECTURE.md` and `docs/DECISIONS.md`. For
+> fleet-wide operational rules and known sprawl, go to the `fleet-ops` skill
+> in `skills-private/`.
 >
-> **Two repos, one machine.** `~/code/isaackehle/settings/ai/` (this repo) is the
-> older tool-install/reference layer. `~/code/isaackehle/homelab/` is the newer,
-> actively-maintained repo with per-machine profiles, `docs/DECISIONS.md` (the
-> real decision log), and its own `profiles/<machine>/<tool>/` configs that are
-> what's actually deployed on `discovery` today. Where the two disagree, homelab
-> wins — this doc has been reconciled against homelab's `DECISIONS.md` as of
-> DEC-131.
+> **Two repos, one machine.** `~/code/isaackehle/settings/ai/` (this repo) is
+> the older tool-install/reference layer — install steps only. Rationale for
+> tool choices that used to live here as standalone docs has been retired or
+> moved to `skills-private/fleet-ops/references/` as historical/superseded
+> snapshots (several are stale — check the decision log before trusting one).
+> `~/code/isaackehle/homelab/` is the newer, actively-maintained repo with
+> per-machine profiles, `docs/DECISIONS.md` (the real decision log), and its
+> own `profiles/<machine>/<tool>/` configs that are what's actually deployed
+> on `discovery` today. Where the two disagree, homelab wins.
+>
+> See [Known Gotchas & Debugging](#known-gotchas--debugging) below for
+> tool-specific troubleshooting notes that are genuinely install/config-level
+> (not "which tool should I use" content).
 
 ## Contents
 
 - [AI Tools Reference](#ai-tools-reference)
-  - [Current Architecture](#current-architecture)
   - [Contents](#contents)
   - [Infrastructure](#infrastructure)
     - [LiteLLM](#litellm)
@@ -78,47 +83,11 @@ Comprehensive reference for all AI tools in this setup. Install scripts live in 
 
 ---
 
-## Current Architecture
-
-**LiteLLM is the gateway.** Every tool should point at `http://127.0.0.1:4000/v1`
-(the LiteLLM proxy), not directly at Ollama or LM Studio. LiteLLM fronts:
-
-```mermaid
-flowchart TD
-    agents["Agents (OpenCode, Crush, Hermes, Aider, GitLens, etc.)"]
-    litellm["LiteLLM Proxy :4000<br/>profiles/discovery/litellm/config.yaml"]
-    ollama["Ollama :11434<br/>(this Mac's models)"]
-    ds9["ds9's LiteLLM :4000<br/>(gemma-4-12b-qat)"]
-    ent["enterprise's LiteLLM :4000<br/>(enterprise-primary)"]
-    openrouter["OpenRouter (cloud fallback)"]
-
-    agents -->|http://127.0.0.1:4000/v1, key sk-homelab-local| litellm
-    litellm --> ollama
-    litellm --> ds9
-    litellm --> ent
-    agents -->|direct, tool-native provider block| openrouter
-```
-
-- **Ollama** is the only local inference engine on `discovery` — LM Studio was
-  intentionally shut down (see [LM Studio (disabled)](#lm-studio-disabled)).
-- **LiteLLM** doesn't run models itself; it's a thin router in front of engines
-  that are already running. Model names it exposes are declared in
-  `homelab/profiles/discovery/litellm/config.yaml`'s `model_list` — a tool must
-  request exactly one of those names, or LiteLLM returns "Invalid model name."
-- **Default local engine is `litellm`**, per
-  `homelab/profiles/discovery/engines.sh`'s `DEFAULT_INFERENCE_ENGINE`.
-- **Cloud fallback** (OpenRouter) is unaffected by any of this — every tool
-  keeps its own native OpenRouter provider block regardless of local engine.
-
-This is a reversal from this doc's previous "Ollama Direct, no LiteLLM" guidance
-— that architecture was accurate for a while (see homelab's `MODEL_STRATEGY.md`
-for that era) but LiteLLM was reinstated as the unified gateway after a
-resource-exhaustion kernel panic traced to running LM Studio and Ollama
-concurrently (homelab `DECISIONS.md` DEC-123, DEC-125).
-
----
-
 ## Infrastructure
+
+> Current architecture (what's actually running, and why) lives in
+> `homelab/ARCHITECTURE.md` and `homelab/docs/DECISIONS.md` — not here. The
+> per-tool sections below are install/config-path reference only.
 
 ### LiteLLM
 
@@ -146,7 +115,8 @@ curl -s http://127.0.0.1:4000/v1/models -H "Authorization: Bearer sk-homelab-loc
 ### Ollama
 
 Local LLM manager for Apple Silicon; serves an OpenAI-compatible API on
-`:11434`. The only local inference engine LiteLLM fronts on `discovery` today.
+`:11434`. One of the local inference engines LiteLLM fronts on `discovery`
+(current role split is in `homelab/ARCHITECTURE.md`).
 
 ```shell
 # Installed as a standalone tarball, not via Homebrew (Homebrew's bottle omits
@@ -174,10 +144,6 @@ removed from login items on `discovery` and ds9 (homelab DEC-125). Configs that
 still reference `http://127.0.0.1:1234/v1` are stale and will fail with
 connection errors — this was the root cause of both OpenCode and Crush
 breaking (see [Known Gotchas](#known-gotchas--debugging)).
-
-If you deliberately want LM Studio back for GUI-based model browsing, that's
-fine, but re-enable it consciously (and be aware of the concurrency risk with
-Ollama) rather than leaving stale tool configs pointed at it by accident.
 
 ---
 
@@ -305,88 +271,54 @@ check, not for unattended logging.
 
 ### LiteLLM Admin UI — the free baseline
 
-LM Studio's request/token panel went away with LM Studio (DEC-125 — a
-kernel panic from two engines holding models concurrently). Before reaching
-for anything bigger, it's worth knowing what LiteLLM already gives you for
-one small config change, because everything in the Langfuse section below
-is a deliberate step *past* this, not a step required to get basic
-visibility.
-
 LiteLLM's built-in `/ui` gives request/token/spend logs with a 15-second
 live-tail refresh, plus the `/metrics` Prometheus endpoint this proxy
-already exposes (`callbacks: ["prometheus"]`, on since DEC-123) for
-in-flight visibility — model, tokens, and spend per request, across every
-machine hitting the proxy (discovery, ds9, enterprise). Per LiteLLM's own
-docs, `/ui` "requires db connected" — without a database it doesn't load at
-all, not just "loses history." `master_key` was already set
-(`sk-homelab-local`); the database was the one missing piece, tracked as a
-deferred TODO since DEC-123. That gap is now closed via a `litellm`
-database + user added to the NAS's existing shared `postgresql` stack
-(`isaackehle/iac/postgresql/` — see that stack's `DEBUG.md`), not a
-dedicated Postgres container — no separate stack needed at all, just one
-more database on an instance that was already running. `general_settings.database_url: os.environ/LITELLM_DATABASE_URL`
-is set in `profiles/discovery/litellm/config.yaml`. Full reasoning in
-DEC-133/DEC-148 (`homelab/docs/DECISIONS.md`).
+already exposes (`callbacks: ["prometheus"]`) — model, tokens, and spend
+per request, across every machine hitting the proxy (discovery, ds9,
+enterprise).
 
-**Confirmed no built-in alternative:** Ollama itself has no request/token
-panel. Its own logs are metadata-only by default (model, endpoint, timing,
-source IP); `OLLAMA_DEBUG=1` plus `OLLAMA_DEBUG_LOG_REQUESTS=1` add prompt/
-response text to the log file, but it's still plain log lines, not a panel.
+**Setup:** `/ui` requires a database connected (per LiteLLM's own docs, it
+won't load at all without one, not just "loses history"). `master_key` is
+already set (`sk-homelab-local`). Database: a `litellm` database + user on
+the NAS's existing shared `postgresql` stack (`isaackehle/iac/postgresql/`
+— see that stack's `DEBUG.md`), not a dedicated Postgres container.
+`general_settings.database_url: os.environ/LITELLM_DATABASE_URL` is set in
+`profiles/discovery/litellm/config.yaml`.
 
-This path is **not currently the one being deployed** — DEC-133 recommended
-it as the simplest sufficient option, then DEC-134 (below) chose Langfuse
-instead once an explicit goal to learn Langfuse/LangChain entered the
-picture. The `litellm` database and the `database_url` config line stay in
-place as the lighter fallback: if the Langfuse stack ever feels like more
-than you want to keep running, dropping `langfuse_otel` from `callbacks`
-and pointing `~/Library/LaunchAgents/com.kehle.litellm.plist` at a real
+Ollama itself has no request/token panel of its own — `OLLAMA_DEBUG=1`
+plus `OLLAMA_DEBUG_LOG_REQUESTS=1` add prompt/response text to its log
+file, but it's plain log lines, not a panel.
+
+**Not currently the one deployed** — Langfuse (below) is running instead;
+see `homelab/docs/DECISIONS.md` DEC-133/134/148 for why. Fallback path if
+that ever changes: drop `langfuse_otel` from `callbacks` and point
+`~/Library/LaunchAgents/com.kehle.litellm.plist` at a real
 `LITELLM_DATABASE_URL` (`postgresql://litellm:<password>@nas.tail303fda.ts.net:2665/litellm`)
-gets you back to "just make it work" with a database that's already there,
-instead of five extra containers.
+— this database and config line already exist for exactly that.
 
 - [docs.litellm.ai/docs/proxy/ui](https://docs.litellm.ai/docs/proxy/ui)
 - [docs.litellm.ai/docs/proxy/ui_logs](https://docs.litellm.ai/docs/proxy/ui_logs)
 
 ### Langfuse (self-hosted) — what's actually running
 
-**This is the one being set up, per DEC-134** (`homelab/docs/DECISIONS.md`)
-— chosen over the LiteLLM-UI baseline above once the goal became explicitly
-*learning* Langfuse and LangChain concepts, not just getting a working
-panel with the least effort. If "just make the panel work" is ever the only
-goal again, see the fallback note at the end of the section above.
+Self-hosted LLM observability, in front of LiteLLM via the OTel-v2 callback.
+Decision to run this instead of the lighter LiteLLM-UI baseline above, and
+why, is in `homelab/docs/DECISIONS.md` DEC-134/136/148 — not restated here.
 
-**Why Langfuse, what it teaches:** Langfuse is built around a small
-vocabulary that shows up across most production LLM tooling, LangChain and
-LangGraph included:
+**Vocabulary reference** (used throughout the UI and its docs):
 
 - **Trace** — one full request or conversation, top to bottom.
 - **Span** — a step inside a trace: a tool call, a retrieval, a sub-chain.
-  Nested spans are how a multi-step agent run becomes readable instead of a
-  wall of text.
 - **Generation** — a span specifically wrapping an LLM call, carrying model,
-  token counts, cost, and latency as structured attributes rather than
-  something you'd have to grep out of a log line.
+  token counts, cost, and latency as structured attributes.
 - **Session** — groups multiple traces that belong to the same ongoing
   interaction (a multi-turn conversation, a long agent run).
 - **Score** — an evaluation or quality judgment attached to a trace or
-  generation — human-graded or automated. This is the seed of doing real
-  evals later, not just observability.
+  generation — human-graded or automated.
 
-Watching this fleet's own real traffic land as traces/spans/generations —
-discovery's research-tier calls, ds9/enterprise's leaf-tier calls, whatever
-opencode/crush/Hermes send through the proxy — is a working example of that
-model with zero synthetic data, and the same mental model carries directly
-into LangChain (`Runnable`/chain composition maps closely onto
-trace/span nesting) or any hand-rolled LLM app later. That transfer value is
-the actual justification for the extra infrastructure below, not the live
-panel itself — the panel alone would've been cheaper via the baseline
-above.
-
-**What "real" self-hosted Langfuse actually requires — confirmed against
-current docs, not assumed:** there is no officially-supported lighter
-tier for the app itself. Five containers, running on the NAS (`voyager`, a
-Synology DS920+, 20GB RAM — confirmed comfortable headroom for this at
-single-user request volume):
+**What self-hosting actually requires:** there is no officially-supported
+lighter tier for the app itself. Five containers, running on the NAS (`nas`,
+a Synology DS920+, 20GB RAM):
 
 | Service | What it's for |
 |---|---|
@@ -401,21 +333,13 @@ for project/user/auth metadata — this deployment reuses the NAS's existing
 shared `postgresql` stack instead, one more database on an instance that
 was already running rather than a second Postgres just for this.)
 
-That's still real weight for a single-user homelab — the kind of
-multi-service sprawl DEC-125 already burned this setup on once. It's taken
-on here specifically *because* the goal is learning, which the lighter
-LiteLLM-UI path can't teach; if that stops being the goal, the fallback
-above is one config change away. `docker-compose.yml` is adapted from
-Langfuse's own upstream compose file (kept structurally close to it for
-easy `docker compose pull` upgrades) rather than a stripped-down variant —
-a trimmed-down setup wouldn't actually be "real Langfuse" to learn on.
+`docker-compose.yml` is adapted from Langfuse's own upstream compose file
+(kept structurally close to it for easy `docker compose pull` upgrades).
 
-**Lives in the NAS's real IaC repo, not this one.** First pass at this
-(DEC-134/136) built the stack inside `homelab/iac/`, which turned out to be
-the wrong repo — this NAS's actual, established Docker/Portainer
-conventions (Tailscale sidecar pattern, `scripts/deploy.sh`, a central
-secrets file) live in the separate `isaackehle/iac` repo. Corrected in
-DEC-148 (`homelab/docs/DECISIONS.md`); `homelab/iac/langfuse/` is now just
+**Lives in `isaackehle/iac/langfuse/`, not this repo or `homelab/iac/`** —
+that NAS's established Docker/Portainer conventions (Tailscale sidecar
+pattern, `scripts/deploy.sh`, a central secrets file) live in the separate
+`isaackehle/iac` repo (see DEC-148 for why). `homelab/iac/langfuse/` is just
 a stub pointing here. Everything below refers to `isaackehle/iac/langfuse/`.
 
 **Already done (repo changes):**
@@ -924,6 +848,32 @@ tabby serve --model TabbyML/StarCoder-1B --device metal
 ```
 
 - [tabby.tabbyml.com](https://tabby.tabbyml.com) · `homelab/other/tabby.sh`
+
+### GitHub MCP Server
+
+Gives agents (Claude Code, Aider, Continue) tools to read repos/files, and
+manage issues/PRs via GitHub's APIs. No Homebrew tap or prebuilt macOS
+binary exists, so it's built from source with Go:
+
+```shell
+git clone https://github.com/github/github-mcp-server.git /tmp/github-mcp-server
+cd /tmp/github-mcp-server
+go build -o /opt/homebrew/bin/github-mcp-server ./cmd/github-mcp-server
+rm -rf /tmp/github-mcp-server
+```
+
+Auth via `AGENT_GITHUB_PERSONAL_ACCESS_TOKEN`:
+
+- Claude Code / Aider read it straight from the shell env (`~/.env`) — no extra step.
+- Continue only reads secrets from its own `.env` files, never shell env, so it
+  also needs `AGENT_GITHUB_PERSONAL_ACCESS_TOKEN` copied into `~/.continue/.env`:
+  `echo "AGENT_GITHUB_PERSONAL_ACCESS_TOKEN=$(grep AGENT_GITHUB_PERSONAL_ACCESS_TOKEN ~/.env | cut -d= -f2-)" >> ~/.continue/.env && chmod 600 ~/.continue/.env`
+
+Registered in `settings/ai/config/mcp.json` (fanned out to `~/.mcp.json` and
+`~/.aider/mcp.json` by `deploy_mcp_servers`) and in `~/.continue/config.yaml`'s
+global `mcpServers` block.
+
+- [github.com/github/github-mcp-server](https://github.com/github/github-mcp-server) · `homelab/other/github-mcp-server.sh`
 
 ---
 

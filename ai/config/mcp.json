@@ -10,6 +10,13 @@
     "home-assistant": {
       "type": "http",
       "url": "${HOMEASSISTANT_MCP_URL}"
+    },
+    "github": {
+      "command": "github-mcp-server",
+      "args": ["stdio"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${AGENT_GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
     }
   }
 }

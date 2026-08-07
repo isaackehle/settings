@@ -12,7 +12,7 @@ Zero-config VPN based on WireGuard. Connects all your machines into a single pri
 brew install --cask tailscale
 ```
 
-On Linux (Synology, voyager, etc.): follow the [platform-specific install docs](https://tailscale.com/download). Most distros use the static binary or package manager.
+On Linux (Synology, nas, etc.): follow the [platform-specific install docs](https://tailscale.com/download). Most distros use the static binary or package manager.
 
 ## Configuration
 
@@ -35,7 +35,7 @@ tailscale up --accept-routes
 | Node         | IP             | OS    | Status        |
 | ------------ | -------------- | ----- | ------------- |
 | `discovery`  | 100.91.217.6   | macOS | ✅ Connected   |
-| `voyager`    | 100.67.2.89    | Linux | ✅ Connected   |
+| `nas`        | 100.67.2.89    | Linux | ✅ Connected   |
 | `ds9`        | 100.76.41.113  | macOS | ✅ Connected   |
 | `enterprise` | 100.78.243.108 | macOS | ✅ Connected   |
 
@@ -44,7 +44,7 @@ as "Needs setup" despite being live and already in use (e.g.
 `profiles/enterprise/litellm/config.yaml` routes via
 `enterprise.tail303fda.ts.net`; IPs above are from
 `homelab/profiles/{ds9,enterprise}/README.md`'s fleet reference tables).
-The `synology` row is removed, not just corrected — `voyager` above **is**
+The `synology` row is removed, not just corrected — `nas` above **is**
 the Synology NAS (Synology DS920+, confirmed 2026-07-31), running
 Tailscale via Docker (the "Alternative — via Docker" method below) rather
 than the native DSM package, which is why it shows as Linux, not DSM. There

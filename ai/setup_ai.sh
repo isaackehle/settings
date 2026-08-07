@@ -61,6 +61,7 @@ _safe_source "$HOMELAB_ROOT/other/exo.sh" "$HOMELAB_ROOT"
 _safe_source "$HOMELAB_ROOT/agents/fabric.sh" "$HOMELAB_ROOT"
 _safe_source "$HOMELAB_ROOT/agents/gemini.sh" "$HOMELAB_ROOT"
 _safe_source "$REPO_ROOT/editors/github-copilot.sh"
+_safe_source "$HOMELAB_ROOT/other/github-mcp-server.sh" "$HOMELAB_ROOT"
 _safe_source "$REPO_ROOT/editors/gitlens.sh"
 _safe_source "$HOMELAB_ROOT/agents/goose.sh" "$HOMELAB_ROOT"
 _safe_source "$HOMELAB_ROOT/agents/grok.sh" "$HOMELAB_ROOT"
@@ -135,6 +136,10 @@ deploy_mcp_servers() {
     log_warning "MCP source not found: $mcp_src"
     return 1
   fi
+
+  # Ensure the github-mcp-server binary exists before deploying config that
+  # references it — mirrors verify_X || _install_X used by other tools.
+  verify_github_mcp_server || _install_github_mcp_server || log_warning "Continuing without github-mcp-server binary — the deployed config will reference a missing command until it is installed."
 
   # Deploy to each tool destination
   _deploy_mcp_to "$HOME/.mcp.json" "Claude Code"
@@ -669,7 +674,7 @@ declare -A TOOL_GROUPS=(
   ["terminal-agents"]="claude opencode crush aider codex gemini grok llm fabric aichat goose plandex pi openclaw ironclaw hermes picoclaw zeroclaw"
   ["vscode-extensions"]="continue copilot kilocode gitlens"
   ["ides"]="devin cursor zed"
-  ["self-hosted"]="anythingllm tabby open-hands"
+  ["self-hosted"]="anythingllm tabby open-hands github-mcp-server"
   ["all"]="infrastructure terminal-agents vscode-extensions ides self-hosted"
 )
 
@@ -695,6 +700,7 @@ declare -A GROUP_SETUP_FUNCS=(
   ["zed"]="setup_zed"
   ["anythingllm"]="setup_anythingllm"
   ["tabby"]="setup_tabby"
+  ["github-mcp-server"]="setup_github_mcp_server"
   ["open-hands"]="setup_openhands"
   ["llm"]="setup_llm"
   ["fabric"]="setup_fabric"
@@ -731,6 +737,7 @@ declare -A GROUP_VERIFY_FUNCS=(
   ["zed"]="verify_zed"
   ["anythingllm"]="verify_anythingllm"
   ["tabby"]="verify_tabby"
+  ["github-mcp-server"]="verify_github_mcp_server"
   ["open-hands"]="verify_openhands"
   ["llm"]="verify_llm"
   ["fabric"]="verify_fabric"
@@ -752,7 +759,7 @@ declare -A DISPLAY_NAMES=(
   ["terminal-agents"]="Terminal Agents (Claude, OpenCode, Crush, etc.)"
   ["vscode-extensions"]="VS Code Extensions (Continue, Copilot, Kilocode, etc.)"
   ["ides"]="IDEs (Devin Desktop, Cursor, Zed)"
-  ["self-hosted"]="Self-Hosted (AnythingLLM, Tabby, OpenHands)"
+  ["self-hosted"]="Self-Hosted (AnythingLLM, Tabby, OpenHands, GitHub MCP Server)"
   ["all"]="All Tools"
   ["ollama"]="Ollama"
   ["openrouter"]="OpenRouter"
@@ -1659,6 +1666,7 @@ _run_one() {
   setup:pi-studio) setup_pi_studio ;;
 
   setup:tabby) setup_tabby ;;
+  setup:github-mcp-server) setup_github_mcp_server ;;
   setup:copilot) setup_github_copilot ;;
   setup:sublime) setup_sublime ;;
   setup:vscode) setup_vscode ;;
@@ -1864,6 +1872,9 @@ main() {
   tabby)
     setup_tabby
     ;;
+  github-mcp-server)
+    setup_github_mcp_server
+    ;;
   zed)
     setup_zed
     ;;
@@ -1986,7 +1997,7 @@ main() {
     run_ai_setup_wizard
     ;;
   *)
-    echo "Usage: $0 {backup|restore|deploy|vscode|devin|continue|opencode|crush|claude|aider|cursor|kilocode|gitlens|zed|tabby|open-hands|pi|pi-studio|setup|ollama|grok|olol|exo|codex|gemini|llm|fabric|aichat|goose|plandex|anythingllm|lmstudio|copilot|check|verify|install|infrastructure|models}"
+    echo "Usage: $0 {backup|restore|deploy|vscode|devin|continue|opencode|crush|claude|aider|cursor|kilocode|gitlens|zed|tabby|github-mcp-server|open-hands|pi|pi-studio|setup|ollama|grok|olol|exo|codex|gemini|llm|fabric|aichat|goose|plandex|anythingllm|lmstudio|copilot|check|verify|install|infrastructure|models}"
     echo "  (no args)   - Interactive tool picker"
     echo "  deploy      - Copy all AI tool configs to their home-directory locations"
     echo ""

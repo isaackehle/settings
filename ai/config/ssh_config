@@ -9,7 +9,7 @@
 Include ~/.colima/ssh_config
 
 # ── Tailscale (first match wins) ──────────────────────────────────────────────
-Host dx1 discovery ds9 voyager enterprise
+Host dx1 discovery ds9 nas enterprise
     HostName %h.tail303fda.ts.net
     User isaac
     IdentityFile ~/.ssh/id_ed25519
@@ -21,7 +21,7 @@ Host dx1 discovery ds9 voyager enterprise
     ServerAliveCountMax 3
 
 # ── Local network fallback ─────────────────────────────────────────────────────
-Host dx1.local discovery.local ds9.local enterprise.local
+Host dx1.local discovery.local ds9.local nas.local enterprise.local
     HostName %h
     User isaac
     IdentityFile ~/.ssh/id_ed25519
