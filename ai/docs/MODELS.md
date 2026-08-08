@@ -9,8 +9,15 @@ This file is the single source of truth for model identity questions.
 
 ## Naming Decisions
 
-Decisions about model identity, naming, and which variant to use. When a
-decision is superseded, log the date and reason.
+Model identity, naming, and which variant is currently active. Rows marked
+_Superseded_ or _Broken_ reflect current status only — the rationale for
+*why* a variant was chosen or dropped lives in `homelab/docs/DECISIONS.md`.
+
+**Known gap (not fixed in this pass):** several rows below still mix mechanics
+(quant, tok/s, context size) with verdict language ("strictly better than",
+"keep until X proves stable") in the same cell. Splitting each row cleanly
+needs a per-row pass, not a blanket edit — flagged for a follow-up, not done
+here.
 
 | Date       | Model                      | Decision                                                                                                                                                                                                                                                                    | Source                                                                    |
 | ---------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |

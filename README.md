@@ -19,6 +19,22 @@ Equivalent mirrored files for common tools:
 - [CLAUDE.md](CLAUDE.md)
 - [CONVENTIONS.md](CONVENTIONS.md)
 
+## What belongs in this repo
+
+Install mechanics only — how to install and configure, not whether to.
+
+Every sentence here answers **how**, never **whether**. Rationale for *why* a
+tool, model, or approach was chosen lives elsewhere:
+
+- decisions still in force → `homelab/docs/DECISIONS.md`
+- superseded or dated snapshots → `skills-private/fleet-ops/references/settings-decisions-archive/`
+
+Relocate rationale, never delete it. See `AGENTS.md` for the test and
+worked examples.
+
+Moving or renaming files here can break symlinks in tool config dirs — run
+`check-repo-links` afterward.
+
 ## MacOS Computer Name
 
 ```shell

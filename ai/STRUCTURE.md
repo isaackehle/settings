@@ -166,13 +166,13 @@ source ~/.profile.d/_ollama   # or open new shell
 ```
 Idea / problem
     ↓
-Research → docs/decisions/<topic>-<date>.md   (comparison, cost analysis, etc.)
+Research → homelab/docs/DECISIONS.md (comparison, cost analysis, rationale — numbered DEC- entry)
     ↓
 Decision made → MODELS.md updated (what's running where)
               → profiles/<hw>/llama-swap.yaml updated (model cmd + ttl)
               → profiles/<hw>/<tool>/ updated (which model per role)
     ↓
-Old approach retired → docs/decisions/deprecated-tools.md (what, why, when)
+Old approach retired → skills-private/fleet-ops/references/settings-decisions-archive/ (what, why, when)
 ```
 
 ### Where things are recorded
