@@ -1,0 +1,4 @@
+# ---- Hermes: always-preloaded skills ----
+# Skills listed here load into every Hermes session automatically.
+# Comma-separated; add or remove as needed.
+export HERMES_TUI_SKILLS="leather-house"
