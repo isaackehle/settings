@@ -19,7 +19,6 @@ brew install git-filter-repo
 # GUI tools
 brew install github-desktop
 brew install sourcetree
-
 ```
 
 ## Configuration
@@ -96,6 +95,16 @@ Add to `~/.gitconfig` under `[alias]`:
 ```shell
 git status
 ```
+
+## VI search and replace
+
+When running a `git rebase -i <hash>` command, it's helpful to have a quick way to replace all of the `pick` lines with `s` to squash all, except the first `pick` for the root commit. This is the command for that:
+
+```shell
+:2,$s/pick/s/g   
+```
+
+
 
 ## References
 
