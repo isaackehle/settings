@@ -66,6 +66,7 @@ Thumbs.db
 # Committing these bakes one machine's model IDs/ports into a repo shared
 # across the fleet; only the homelab profile source is authoritative.
 /.kilo/kilo.jsonc
+kilo.jsonc.bak*
 /ai/config/crush.json
 /ai/config/opencode.jsonc
 /ai/config/hermes-config.yaml
