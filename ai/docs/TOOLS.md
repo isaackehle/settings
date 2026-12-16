@@ -4,7 +4,10 @@ tags: [ai, index, reference]
 
 # AI Tools Reference
 
-Comprehensive reference for all AI tools in this setup. Install scripts live in category subdirectories under `ai/` (e.g., `runtimes/`, `agents/`, `editors/`) and are orchestrated by `setup_ai.sh` one level up. Machine-specific configs live in `ai/profiles/<machine>/<tool>/` in this repo, or in `~/code/isaackehle/homelab/profiles/<machine>/<tool>/` for tools managed by the newer homelab repo (see note below).
+Comprehensive reference for all AI tools in this setup. Install scripts live in category subdirectories under `ai/`
+(e.g., `runtimes/`, `agents/`, `editors/`) and are orchestrated by `setup_ai.sh` one level up. Machine-specific configs
+live in `ai/profiles/<machine>/<tool>/` in this repo, or in `~/code/isaackehle/homelab/profiles/<machine>/<tool>/` for
+tools managed by the newer homelab repo (see note below).
 
 > **This is an install/config-path reference only.** It tells you how to set
 > up and where to find the config for each tool — not whether a tool is the
@@ -35,7 +38,7 @@ Comprehensive reference for all AI tools in this setup. Install scripts live in 
   - [Infrastructure](#infrastructure)
     - [LiteLLM](#litellm)
     - [Ollama](#ollama)
-    - [LM Studio (disabled)](#lm-studio-disabled)
+    - [LM Studio (active via LiteLLM)](#lm-studio-active-via-litellm)
     - [oMLX](#omlx)
     - [Stats — Memory \& Swap Monitoring](#stats--memory--swap-monitoring)
     - [Periodic Script Monitoring (`ollama ps`, custom checks)](#periodic-script-monitoring-ollama-ps-custom-checks)
@@ -67,6 +70,7 @@ Comprehensive reference for all AI tools in this setup. Install scripts live in 
   - [Self-Hosted Assistants](#self-hosted-assistants)
     - [AnythingLLM](#anythingllm)
     - [Tabby](#tabby)
+    - [GitHub MCP Server](#github-mcp-server)
   - [APIs \& Services](#apis--services)
     - [OpenRouter](#openrouter)
     - [Groq](#groq)
@@ -108,7 +112,8 @@ curl -s http://127.0.0.1:4000/v1/models -H "Authorization: Bearer sk-homelab-loc
   `com.kehle.litellm`, port 4000.
 - **Master key:** `sk-homelab-local` (in `general_settings.master_key`).
 - **Health check:** `curl http://127.0.0.1:4000/health/liveliness` → `"I'm alive!"`.
-- [github.com/BerriAI/litellm](https://github.com/BerriAI/litellm) · [docs](https://docs.litellm.ai) · `homelab/runtimes/litellm.sh`
+- [github.com/BerriAI/litellm](https://github.com/BerriAI/litellm) · [docs](https://docs.litellm.ai) ·
+  `homelab/runtimes/litellm.sh`
 
 ---
 
@@ -135,15 +140,19 @@ templating and has caused real tool-calling failures (DEC-126).
 
 ---
 
-### LM Studio (disabled)
+### LM Studio (active via LiteLLM)
 
-**Not running. Do not point new configs at it.** LM Studio (`:1234`) was the
-primary local engine until it was traced to a real resource-exhaustion kernel
-panic (holding a model loaded concurrently with Ollama). It was `pkill`'d and
-removed from login items on `discovery` and ds9 (homelab DEC-125). Configs that
-still reference `http://127.0.0.1:1234/v1` are stale and will fail with
-connection errors — this was the root cause of both OpenCode and Crush
-breaking (see [Known Gotchas](#known-gotchas--debugging)).
+LM Studio is an active local inference backend on discovery, but it is not a
+tool-facing provider. Tools must use LiteLLM at `http://127.0.0.1:4000/v1`;
+LiteLLM may route selected local tiers to LM Studio's backend at `:1234`.
+Do not point OpenCode, Crush, GitLens, Hermes, or other tools directly at
+`http://127.0.0.1:1234/v1`.
+
+LM Studio and llama-swap remain mutually exclusive inference engines on
+discovery; use the tested engine-switch script before intentionally changing
+the active engine. Watch memory pressure when loading large-context models.
+See the current coexistence plan at
+`~/sync/plans/homelab-mesh/fleet-management/llama-swap-lmstudio-coexistence-plan.md`.
 
 ---
 
@@ -320,13 +329,13 @@ why, is in `homelab/docs/DECISIONS.md` DEC-134/136/148 — not restated here.
 lighter tier for the app itself. Five containers, running on the NAS (`nas`,
 a Synology DS920+, 20GB RAM):
 
-| Service | What it's for |
-|---|---|
-| `langfuse` | The UI + API |
-| `langfuse-worker` | Async ingestion — processes incoming trace events |
-| ClickHouse | Trace/observation storage — the actual analytical database |
-| Redis | Queues/caching for the worker |
-| MinIO | S3-compatible blob storage for large event/media payloads |
+| Service           | What it's for                                              |
+| ----------------- | ---------------------------------------------------------- |
+| `langfuse`        | The UI + API                                               |
+| `langfuse-worker` | Async ingestion — processes incoming trace events          |
+| ClickHouse        | Trace/observation storage — the actual analytical database |
+| Redis             | Queues/caching for the worker                              |
+| MinIO             | S3-compatible blob storage for large event/media payloads  |
 
 (Upstream's own compose file ships a 6th container, a dedicated Postgres,
 for project/user/auth metadata — this deployment reuses the NAS's existing
@@ -377,10 +386,12 @@ discovery's `~/Library/LaunchAgents`, neither reachable from this session):**
    exact SQL) — both new stacks below expect these to already exist.
 
 2. **Deploy the stack.** From a machine with SSH access to the NAS:
+
    ```shell
    cd ~/code/isaackehle/iac
    scripts/deploy.sh all langfuse <ssh-host>
    ```
+
    (`<ssh-host>` is whatever `ssh`/`scp` accepts for the NAS — see that
    repo's `README.md`.) Manual Portainer paste still works too if you'd
    rather not use the script.
@@ -392,7 +403,7 @@ discovery's `~/Library/LaunchAgents`, neither reachable from this session):**
    signup.
 
 4. **Give LiteLLM the Langfuse credentials**, without committing them
-   anywhere. Add to the *installed* copy of the plist
+   anywhere. Add to the _installed_ copy of the plist
    (`~/Library/LaunchAgents/com.kehle.litellm.plist` — not the repo-tracked
    source, same pattern as this file's existing `/Users/isaac`-path
    caveat):
@@ -474,18 +485,19 @@ Config: `homelab/profiles/discovery/opencode/opencode.jsonc` →
 agent's `model` field prefixed `litellm/<model-name>` matching a real
 `model_name` in `litellm/config.yaml`. The `lmstudio`/`lmstudio-ds9` provider
 blocks are kept in the file for reference but should not be any agent's active
-model — LM Studio isn't running (see above).
+model. LM Studio is an inference backend behind LiteLLM, not a direct tool
+provider (see above).
 
-| Agent    | Model                        | Purpose                         |
-| -------- | ----------------------------- | -------------------------------- |
-| code     | `litellm/qwen3-coder-30b-a3b` | Implementation, refactoring      |
-| build    | `litellm/qwen3-coder-30b-a3b` | Build/test/CI                    |
-| local    | `litellm/codestral:22b`       | Offline/sensitive work           |
-| think    | `litellm/hermes-qwen3.5-35b-a3b` | Reasoning, tradeoffs           |
-| research | `litellm/hermes-qwen3.5-35b-a3b` | Evidence gathering             |
-| write    | `litellm/qwen3.5-27b:q4`      | Docs, summaries, prose           |
-| plan     | `litellm/qwen2.5-coder:1.5b`  | Fast planning, routing            |
-| summary/title | `litellm/qwen2.5-coder:1.5b` | Commit messages, PR titles   |
+| Agent         | Model                            | Purpose                     |
+| ------------- | -------------------------------- | --------------------------- |
+| code          | `litellm/qwen3-coder-30b-a3b`    | Implementation, refactoring |
+| build         | `litellm/qwen3-coder-30b-a3b`    | Build/test/CI               |
+| local         | `litellm/codestral:22b`          | Offline/sensitive work      |
+| think         | `litellm/hermes-qwen3.5-35b-a3b` | Reasoning, tradeoffs        |
+| research      | `litellm/hermes-qwen3.5-35b-a3b` | Evidence gathering          |
+| write         | `litellm/qwen3.5-27b:q4`         | Docs, summaries, prose      |
+| plan          | `litellm/qwen2.5-coder:1.5b`     | Fast planning, routing      |
+| summary/title | `litellm/qwen2.5-coder:1.5b`     | Commit messages, PR titles  |
 
 Opencode can also load a **per-project override** at `.opencode/opencode.json`
 in whatever directory you launch it from — this silently supersedes the global
@@ -533,7 +545,7 @@ hermes setup
 ```
 
 Config: `~/.hermes/config.yaml` (live) / `homelab/profiles/discovery/hermes/config.yaml`
-(repo default template — note the *default* template still points at Ollama
+(repo default template — note the _default_ template still points at Ollama
 directly on `:11434`, not LiteLLM; the live discovery config was hand-migrated
 to `provider: litellm`, `base_url: http://127.0.0.1:4000/v1`, and that
 divergence from the template is intentional, not drift).
@@ -570,7 +582,8 @@ pi --provider anthropic      # use Claude
 pi --provider groq           # use Groq
 ```
 
-- [pi.dev/docs/latest](https://pi.dev/docs/latest) · [github.com/earendil-works/pi](https://github.com/earendil-works/pi) · `homelab/agents/pi.sh`
+- [pi.dev/docs/latest](https://pi.dev/docs/latest) ·
+  [github.com/earendil-works/pi](https://github.com/earendil-works/pi) · `homelab/agents/pi.sh`
 
 ---
 
@@ -694,13 +707,21 @@ Git supercharged, with AI-assisted commit messages, PR descriptions, changelogs,
 and code review — all runnable against a local model, no GitKraken account
 required.
 
-**Currently stale:** `homelab/profiles/discovery/gitlens/settings.jsonc` has
-`"gitlens.ai.model": "openaicompatible:qwen/qwen3.6-35b-a3b"` with
-`"gitlens.ai.openaicompatible.url": "http://127.0.0.1:1234/v1"` — that's LM
-Studio's dead port, the same bug class that broke OpenCode and Crush. This
-hasn't been fixed yet as of this doc's rewrite; repoint
-`gitlens.ai.openaicompatible.url` to `http://127.0.0.1:4000/v1` and
-`gitlens.ai.model` to a real LiteLLM model name before relying on it.
+**Current routing:** GitLens should use LiteLLM, not a direct inference
+backend. Merge the following into each active VS Code profile's live
+`settings.json` and verify the result manually (the live merge is tracked in
+`handoff-queue/11-manual-changes-needed.md`):
+
+```jsonc
+"gitlens.ai.enabled": true,
+"gitlens.ai.model": "openaicompatible:local-code",
+"gitlens.ai.openaicompatible.url": "http://127.0.0.1:4000/v1",
+"gitlens.ai.vscode.model": "openaicompatible:local-code"
+```
+
+The maintained discovery snippet is
+`homelab/profiles/discovery/gitlens/settings.jsonc`; do not point GitLens at
+`:10000`, `:1234`, or `:11434` directly.
 
 GitLens supports OpenAI-compatible, Azure, local Ollama, and OpenRouter
 providers natively. No `apiKey` is needed for local providers in this file —
@@ -716,7 +737,8 @@ reference reading `AGENTS.md`/`.AGENTS`/`.github/copilot-instructions.md` for
 repo-specific context — carried forward from hand-set values (homelab DEC-109),
 not something to overwrite blindly on a regenerate.
 
-- [help.gitkraken.com/gitlens](https://help.gitkraken.com/gitlens/gl-gk-ai/) · `homelab/profiles/discovery/gitlens/settings.jsonc`
+- [help.gitkraken.com/gitlens](https://help.gitkraken.com/gitlens/gl-gk-ai/) ·
+  `homelab/profiles/discovery/gitlens/settings.jsonc`
 
 ---
 
@@ -862,18 +884,19 @@ go build -o /opt/homebrew/bin/github-mcp-server ./cmd/github-mcp-server
 rm -rf /tmp/github-mcp-server
 ```
 
-Auth via `AGENT_GITHUB_PERSONAL_ACCESS_TOKEN`:
+Auth via `GITHUB_PERSONAL_ACCESS_TOKEN_AGENT`:
 
 - Claude Code / Aider read it straight from the shell env (`~/.env`) — no extra step.
-- Continue only reads secrets from its own `.env` files, never shell env, so it
-  also needs `AGENT_GITHUB_PERSONAL_ACCESS_TOKEN` copied into `~/.continue/.env`:
-  `echo "AGENT_GITHUB_PERSONAL_ACCESS_TOKEN=$(grep AGENT_GITHUB_PERSONAL_ACCESS_TOKEN ~/.env | cut -d= -f2-)" >> ~/.continue/.env && chmod 600 ~/.continue/.env`
+- Continue only reads secrets from its own `.env` files, never shell env, so it also needs
+  `GITHUB_PERSONAL_ACCESS_TOKEN_AGENT` copied into `~/.continue/.env`:
+  `echo "GITHUB_PERSONAL_ACCESS_TOKEN_AGENT=$(grep GITHUB_PERSONAL_ACCESS_TOKEN_AGENT ~/.env | cut -d= -f2-)" >> ~/.continue/.env && chmod 600 ~/.continue/.env`
 
 Registered in `settings/ai/config/mcp.json` (fanned out to `~/.mcp.json` and
 `~/.aider/mcp.json` by `deploy_mcp_servers`) and in `~/.continue/config.yaml`'s
 global `mcpServers` block.
 
-- [github.com/github/github-mcp-server](https://github.com/github/github-mcp-server) · `homelab/other/github-mcp-server.sh`
+- [github.com/github/github-mcp-server](https://github.com/github/github-mcp-server) ·
+  `homelab/other/github-mcp-server.sh`
 
 ---
 

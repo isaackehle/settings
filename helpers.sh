@@ -944,6 +944,14 @@ main() {
     echo ""
 }
 
+# fleet_managed <tool> — true when fleet/gen.py owns <tool>'s config on this
+# profile (listed in profiles/<profile>/tools.yaml, DEC-181). Setup scripts
+# must not copy their own config over a generated one.
+fleet_managed() {
+    local f="${SETTINGS_BASE}/profiles/${MACHINE_PROFILE:-}/tools.yaml"
+    [ -f "$f" ] && grep -qE "^[[:space:]]*-[[:space:]]*$1[[:space:]]*(#.*)?$" "$f"
+}
+
 if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
     main "$@"
 fi

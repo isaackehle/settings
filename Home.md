@@ -8,8 +8,11 @@ Personal macOS development environment setup guide and reference.
 
 ## Meta
 
-- Agent rules: see [.github/copilot-instructions.md](.github/copilot-instructions.md) (mirrored in [.cursorrules](.cursorrules), [.clinerules](.clinerules), [.windsurfrules](.windsurfrules), [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [GEMINI.md](GEMINI.md), and [CONVENTIONS.md](CONVENTIONS.md)).
-- Global agent memory: see [[docs/agent-memory-setup]] — wires all AI tools to `~/.agents.md` as the single source of truth.
+- Agent rules: see [.github/copilot-instructions.md](.github/copilot-instructions.md) (mirrored in
+  [.cursorrules](.cursorrules), [.clinerules](.clinerules), [.windsurfrules](.windsurfrules), [AGENTS.md](AGENTS.md),
+  [CLAUDE.md](CLAUDE.md), [GEMINI.md](GEMINI.md), and [CONVENTIONS.md](CONVENTIONS.md)).
+- Global agent memory: see [[docs/agent-memory-setup]] — wires all AI tools to
+  `~/.agents.md` as the single source of truth.
 
 ---
 
@@ -109,7 +112,7 @@ Personal macOS development environment setup guide and reference.
 - [[Dashboards]] — Monitoring and dashboards
 - [[Collaborations]] — Team collaboration tools
 - [[Task Managers]] — Project management (ClickUp, etc.)
-- [[Auth]] — Authentication configuration
+- [[auth]] — Authentication configuration
 - [[Encryption]] — Encryption tools
 - [[VPN]] — VPN setup
 - [[./remote/Tailscale|Tailscale]] — WireGuard-based zero-config VPN for multi-machine networking
@@ -119,10 +122,14 @@ Personal macOS development environment setup guide and reference.
 
 ## 04 - AI
 
-- [[AI Setup Architecture]] — Layered stack design, tool conflict map, machine-type model selection, and VS Code troubleshooting.
-- [[Models]] — Central model reference: IDs, display names, capability codes, and profile assignments for Ollama and OpenRouter.
-- [[docs/ollama-model-registration]] — Authoritative reference for Ollama registration patterns, version requirements, chat-template audit, and re-registration procedure.
-- [[docs/local-llm-quality-fixes]] — Diagnosis and fixes for local LLM quality issues: template problems, agent configuration, and troubleshooting steps.
+- [[AI Setup Architecture]] — Layered stack design, tool conflict map, machine-type model selection, and VS Code
+  troubleshooting.
+- [[Models]] — Central model reference: IDs, display names, capability codes, and profile assignments for Ollama and
+  OpenRouter.
+- [[docs/ollama-model-registration]] — Authoritative reference for Ollama registration patterns, version requirements,
+  chat-template audit, and re-registration procedure.
+- [[docs/local-llm-quality-fixes]] — Diagnosis and fixes for local LLM quality issues: template problems, agent
+  configuration, and troubleshooting steps.
 
 ### Local Runtimes
 
