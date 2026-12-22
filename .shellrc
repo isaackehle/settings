@@ -17,7 +17,7 @@ _SHELLRC_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/shellrc"
 # _shellrc_resolve_to FILE: write ~/.env to FILE with every op:// reference replaced by its value.
 # Returns 0 when all resolved, 1 when some stayed unresolved, 2 when there is nothing to resolve with (no op, no token).
 _shellrc_resolve_to() {
-    local env_file="$HOME/.env" op sa_token line before rest after ref secret failed=0 _sl_cr='^[[:space:]]*#'
+    local env_file="$HOME/.env" op sa_token line before rest after ref secret failed=0 _sl_cr='^[[:space:]]*#' _sl_q
     # OP_SERVICE_ACCOUNT_TOKEN is stored as its real value in ~/.env; export it so `op` can resolve the rest.
     sa_token="$(sed -n -E 's/^(export[[:space:]]+)?OP_SERVICE_ACCOUNT_TOKEN=//p' "$env_file" 2>/dev/null | tail -1)"
     [ -n "$sa_token" ] && export OP_SERVICE_ACCOUNT_TOKEN="$sa_token"
@@ -40,10 +40,23 @@ _shellrc_resolve_to() {
         while [[ "$line" == *op://* ]]; do
             before="${line%%op://*}"
             rest="op://${line#*op://}"
+            # A quoted value wraps the reference in matching shell quotes (mandatory when the item
+            # name contains spaces). op read needs the bare reference; the resolved value goes back
+            # inside the same quotes. An unquoted value ends at the first whitespace.
+            _sl_q=''
+            case "$before" in
+                *'"') _sl_q='"' ;;
+                *"'") _sl_q="'" ;;
+            esac
+            if [ -n "$_sl_q" ]; then
+                case "$rest" in *"$_sl_q"*) rest="${rest%%"$_sl_q"*}" ;; esac
+            else
+                rest="${rest%%[[:space:]]*}"
+            fi
             ref="${rest%%@*}"
             after=""; case "$rest" in *@*) after="@${rest#*@}";; esac
             if secret="$("$op" read "$ref" 2>/dev/null)" && [ -n "$secret" ]; then
-                line="${before}${secret}${after}"
+                line="${before}${secret}${after}$_sl_q"
             else
                 failed=$((failed + 1))   # leave it as the op:// reference (token missing, item not found, rate limit)
                 break
