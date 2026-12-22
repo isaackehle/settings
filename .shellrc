@@ -1,16 +1,142 @@
-1|# ~/.shellrc: loaded by both bash and zsh
-2|# Shell configuration that applies across both shells
-3|
-4|alias ls='gls -h'
-5|alias la='ls -A'
-6|alias ll='ls -lh'
-7|alias lla='ll -A'
-8|alias l='ls'
-9|alias less='less -R'
-10|alias grep='grep --color=auto'
-11|
-12|# FNM environment if we haven't sourced it in login shell
-13|[ -f "$HOME/.bashrc" ] || return 0
-14|if command -v fnm >/dev/null 2>&1; then
-15|  eval "$(fnm env)" 2>/dev/null
-16|fi
+# ~/.shellrc: loaded by both bash and zsh
+
+# Secrets from ~/.env. The file holds `op://` references and tools need the real values, but one `op read` per
+# reference is a network round trip (88 of them took 34 s per shell start on ds9) and each one spends 1Password
+# rate-limit reads, so the resolved result is cached and a shell start only sources the cache.
+#   cache    ${XDG_CACHE_HOME:-~/.cache}/shellrc/env: mode 0600 in a 0700 directory. Plaintext, the same
+#            sensitivity as the values it stands for and as the temp file this replaces.
+#   fresh    newer than ~/.env, younger than SHELLRC_TTL_MIN (default 720 = 12 h), and no failed refresh recorded.
+#   refresh  no cache, or ~/.env changed: resolved now, once, with a notice on stderr. TTL expired, or an earlier
+#            refresh left a reference unresolved: resolved in the background, so the prompt never waits.
+#   failure  a refresh that leaves a reference unresolved keeps the last good cache and is not retried for 15 min,
+#            so a rate-limited account is not hammered by every new shell.
+#   only an interactive shell refreshes (a script that sources this just reads the cache).
+#   `envrefresh` forces a refresh.
+_SHELLRC_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/shellrc"
+
+# _shellrc_resolve_to FILE: write ~/.env to FILE with every op:// reference replaced by its value.
+# Returns 0 when all resolved, 1 when some stayed unresolved, 2 when there is nothing to resolve with (no op, no token).
+_shellrc_resolve_to() {
+    local env_file="$HOME/.env" op sa_token line before rest after ref secret failed=0 _sl_cr='^[[:space:]]*#'
+    # OP_SERVICE_ACCOUNT_TOKEN is stored as its real value in ~/.env; export it so `op` can resolve the rest.
+    sa_token="$(sed -n -E 's/^(export[[:space:]]+)?OP_SERVICE_ACCOUNT_TOKEN=//p' "$env_file" 2>/dev/null | tail -1)"
+    [ -n "$sa_token" ] && export OP_SERVICE_ACCOUNT_TOKEN="$sa_token"
+    op="$(command -v op 2>/dev/null)" || return 2
+    [ -x "$op" ] || return 2
+    [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] || return 2
+
+    while IFS= read -r line; do
+        # Keep the token line as it is.
+        if [[ "$line" == OP_SERVICE_ACCOUNT_TOKEN=* ]] || [[ "$line" == export\ OP_SERVICE_ACCOUNT_TOKEN=* ]]; then
+            printf '%s\n' "$line"
+            continue
+        fi
+        # Comment lines document the file; an op:// inside one is prose, not a reference. Resolving
+        # them spent rate-limit reads on guaranteed errors and made every refresh fail forever.
+        if [[ "$line" =~ $_sl_cr ]]; then
+            printf '%s\n' "$line"
+            continue
+        fi
+        while [[ "$line" == *op://* ]]; do
+            before="${line%%op://*}"
+            rest="op://${line#*op://}"
+            ref="${rest%%@*}"
+            after=""; case "$rest" in *@*) after="@${rest#*@}";; esac
+            if secret="$("$op" read "$ref" 2>/dev/null)" && [ -n "$secret" ]; then
+                line="${before}${secret}${after}"
+            else
+                failed=$((failed + 1))   # leave it as the op:// reference (token missing, item not found, rate limit)
+                break
+            fi
+        done
+        printf '%s\n' "$line"
+    done < "$env_file" > "$1"
+    [ "$failed" -eq 0 ]
+}
+
+# _shellrc_refresh: rebuild the cache. Run it in a subshell (the traps are its own); one refresh at a time.
+_shellrc_refresh() {
+    # No `local` for the two paths the EXIT trap uses: locals are gone by the time the subshell's trap runs.
+    local dir="$_SHELLRC_DIR" rc
+    _sl_lock="$dir/lock"
+    ( umask 077; mkdir -p "$dir" ) && chmod 700 "$dir" || return 0
+    if ! mkdir "$_sl_lock" 2>/dev/null; then
+        # Another shell is refreshing; take the lock over only if that one died (a lock older than 10 min).
+        [ -n "$(find "$_sl_lock" -maxdepth 0 -mmin +10 2>/dev/null)" ] || return 0
+        rmdir "$_sl_lock" 2>/dev/null; mkdir "$_sl_lock" 2>/dev/null || return 0
+    fi
+    # A refresh that was killed mid-way leaves its temp file here, never in a shared temp directory.
+    find "$dir" -maxdepth 1 -name 'env.??????' -mmin +60 -exec rm -f {} + 2>/dev/null
+    _sl_tmp="$(umask 077; mktemp "$dir/env.XXXXXX")" || { rmdir "$_sl_lock" 2>/dev/null; return 0; }
+    trap 'rm -f "$_sl_tmp"; rmdir "$_sl_lock" 2>/dev/null' EXIT   # also runs on the exit from INT/TERM below
+    trap 'exit 1' INT TERM
+    _shellrc_resolve_to "$_sl_tmp"; rc=$?
+    case "$rc" in
+        0) mv -f "$_sl_tmp" "$dir/env"; rm -f "$dir/fail" ;;
+        2) : ;;                                              # nothing to resolve with: leave the state alone
+        *) : > "$dir/fail"; [ -f "$dir/env" ] || mv -f "$_sl_tmp" "$dir/env" ;;   # keep the last good cache
+    esac
+    return 0
+}
+
+_resolve_env() {
+    local env_file="$HOME/.env" dir="$_SHELLRC_DIR" ttl="${SHELLRC_TTL_MIN:-720}" mode=""
+    [ -f "$env_file" ] || return 0
+    if [ ! -f "$dir/env" ] || [ "$env_file" -nt "$dir/env" ]; then
+        mode=now
+    elif [ -f "$dir/fail" ] || [ -n "$(find "$dir/env" -mmin +"$ttl" 2>/dev/null)" ]; then
+        mode=background
+    fi
+    # After a failed refresh, wait 15 minutes before trying again (`envrefresh` skips the wait).
+    if [ "${1:-}" = force ]; then
+        mode=now; rm -f "$dir/fail"
+    elif [ -n "$mode" ] && [ -f "$dir/fail" ] && [ -z "$(find "$dir/fail" -mmin +15 2>/dev/null)" ]; then
+        mode=""
+    fi
+    case "$-" in *i*) ;; *) mode="" ;; esac
+    # Nothing to resolve with (no op, no service-account token): do not announce or retry, just use any cache.
+    command -v op >/dev/null 2>&1 || mode=""
+    [ -n "${OP_SERVICE_ACCOUNT_TOKEN:-}" ] || grep -qE '^(export[[:space:]]+)?OP_SERVICE_ACCOUNT_TOKEN=' "$env_file" || mode=""
+    case "$mode" in
+        now)
+            # Announce only on explicit `envrefresh` — console output during zsh init
+            # trips Powerlevel10k's instant-prompt warning.
+            [ "${1:-}" = force ] && printf 'shellrc: resolving %s secrets from 1Password (cached for %s h)...\n' \
+                "$(grep -c 'op://' "$env_file")" "$((ttl / 60))" >&2
+            ( _shellrc_refresh ) ;;
+        background)
+            ( ( trap '' HUP; _shellrc_refresh ) & ) >/dev/null 2>&1 ;;
+    esac
+    if [ -f "$dir/env" ]; then set -a; . "$dir/env"; set +a; fi
+    return 0
+}
+envrefresh() { _resolve_env force; }
+_resolve_env
+_sourcing_debug() { [ -n "${SOURCING_DEBUG:-}" ]; }
+
+# Local bin on PATH
+[ -d "$HOME/.local/bin" ] && case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) export PATH="$HOME/.local/bin:$PATH" ;;
+esac
+
+# Shell configuration that applies across both shells
+
+alias ls='gls -h'
+alias la='ls -A'
+alias ll='ls -lh'
+alias lla='ll -A'
+alias l='ls'
+alias less='less -R'
+alias grep='grep --color=auto'
+
+# Gemini CLI → LiteLLM gateway. The CLI reads endpoint/key from env only; the literal values are
+# not secrets (sk-homelab-local is the fleet tool key, 127.0.0.1 is loopback), so no op:// ref.
+export GEMINI_API_KEY="sk-homelab-local"
+export GOOGLE_GEMINI_BASE_URL="http://127.0.0.1:4000"
+
+# FNM environment if we haven't sourced it in login shell
+[ -f "$HOME/.bashrc" ] || return 0
+if command -v fnm >/dev/null 2>&1; then
+  eval "$(fnm env)" 2>/dev/null
+fi
